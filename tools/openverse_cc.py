@@ -26,6 +26,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -69,14 +70,20 @@ def api_get(path, params=None):
     if params:
         url += "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return json.load(r)
-    except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", "replace")[:300]
-        if e.code == 429:
-            sys.exit(f"Openverse 限流中（429），稍後再試。伺服器訊息：{body}")
-        sys.exit(f"Openverse API 錯誤 {e.code}：{body}")
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", "replace")[:300]
+            if e.code != 429:
+                sys.exit(f"Openverse API 錯誤 {e.code}：{body}")
+            m = re.search(r"(\d+) seconds", body)
+            wait = int(m.group(1)) + 2 if m else 30
+            if attempt == 3 or wait > 120:
+                sys.exit(f"Openverse 限流中（429），稍後再試。伺服器訊息：{body}")
+            print(f"（Openverse 限流，{wait} 秒後自動重試…）", file=sys.stderr)
+            time.sleep(wait)
 
 
 def check(item):
@@ -261,8 +268,8 @@ def main():
     s.add_argument("kind", choices=["audio", "image"])
     s.add_argument("query")
     s.add_argument("--n", type=int, default=8)
-    s.add_argument("--category", default="sound_effect",
-                   help="audio 分類：sound_effect（預設）、music…；any = 不限")
+    s.add_argument("--category", default="any",
+                   help="audio 分類：sound_effect、music…；預設 any 不限（Freesound 多半沒填分類）")
     s.add_argument("--length", help="audio 長度：shortest,short,medium,long")
     s.add_argument("--source", help="限定來源，如 freesound,wikimedia_audio")
     s.add_argument("--json", help="另存結果 JSON")

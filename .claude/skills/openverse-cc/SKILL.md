@@ -15,7 +15,7 @@ description: 從 Openverse 找可商用的公開授權音效（必要時含圖�
 
 ## 流程
 
-1. 搜尋（音效預設 `category=sound_effect`）：
+1. 搜尋（預設不限分類，因為 Freesound 的音效多半沒有填 category；要篩可加 `--category sound_effect`）：
    ```
    python tools/openverse_cc.py search audio "sword slash" --length shortest,short
    python tools/openverse_cc.py search image "old paper texture"
